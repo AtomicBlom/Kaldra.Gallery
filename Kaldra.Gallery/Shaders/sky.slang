@@ -10,7 +10,7 @@ Sampler2D depthTex; // scene depth; == 1.0 (cleared far) = background (no geomet
 
 struct SkyParams
 {
-	float4x4 invViewProj; // clip → world (inverse of the flipped camera view-proj), for the per-pixel ray
+	float4x4 invViewProj; // clip → world (inverse of the camera's view-projection), for the per-pixel ray
 	float4 eye;           // camera world position (.xyz)
 	float4 sunDir;        // direction toward the sun (.xyz)
 	float4 zenith;        // sky colour overhead (.rgb)
@@ -42,7 +42,7 @@ float4 fragmentMain(VsOut input) : SV_Target
 		return float4(0.0, 0.0, 0.0, 0.0); // geometry (depth < cleared far) — leave the lit pixel (alpha-over keeps dst)
 
 	// Reconstruct the world-space view ray for this pixel (mul with the cbuffer matrix = clip·invVP, row-vector).
-	float4 worldH = mul(sky.invViewProj, float4(input.uv * 2.0 - 1.0, 1.0, 1.0));
+	float4 worldH = mul(sky.invViewProj, KALDRA_UV_TO_CLIP(input.uv, 1.0));
 	float3 rayDir = normalize(worldH.xyz / worldH.w - sky.eye.xyz);
 
 	// Vertical gradient (horizon → zenith) + a soft sun glow toward the sun direction.

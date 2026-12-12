@@ -66,8 +66,8 @@ float sampleCascade(int cascade, float2 uv)
 float sunVisibility(float3 worldPos, int cascade)
 {
 	float4 lightClip = mul(csm.cascadeViewProj[cascade], float4(worldPos, 1.0));
-	// Screen uv of the reprojected point (Y-flipped under WGSL, since the shadow map was rendered with the same
-	// uncorrected view-projection); depth stays lightClip.z/.w — the clip-space correction only flips Y, not Z.
+	// The point's uv in the cascade's shadow map, which was drawn with this same view-projection; depth is
+	// lightClip.z/.w.
 	float2 uv = KALDRA_CLIP_TO_UV(lightClip);
 	float ndcZ = lightClip.z / lightClip.w;
 	if (any(uv < 0.0) || any(uv > 1.0) || ndcZ > 1.0)

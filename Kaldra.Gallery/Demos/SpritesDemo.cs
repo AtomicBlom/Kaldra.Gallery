@@ -58,8 +58,8 @@ internal sealed class SpritesDemo : IDemo
 		_sprites = sprites;
 	}
 
-	// An orthographic view of the [0,WorldWidth]×[0,WorldHeight] world, centred on the camera (so the projection
-	// stays symmetric and the backend's clip-space Y-flip behaves), +Y up. Time-independent; see ParallaxDemo for scrolling.
+	// An orthographic view of the [0,WorldWidth]×[0,WorldHeight] world, centred on the camera so the projection stays
+	// symmetric, +Y up. Time-independent; see ParallaxDemo for scrolling.
 	public Concepts.Camera? GetCamera(float aspect, float time)
 	{
 		var eye = new Vector3(WorldWidth * 0.5f, WorldHeight * 0.5f, 10f);
