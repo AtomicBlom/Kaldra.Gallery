@@ -63,10 +63,9 @@ VsOut vertexMain(VsIn input)
 float4 fragmentMain(VsOut input) : SV_Target
 {
 	// Reconstruct this fragment's G-buffer uv from its framebuffer position. SV_Position.xy is window-space pixel
-	// coordinates with a top-left origin on BOTH backends, so it indexes the G-buffer texel directly — immune to
-	// the projection Y-flip the backends bake in differently (the trap that once cost a long matrix hunt). The
-	// framebuffer size isn't available here, so derive
-	// 1/size from the clip-space gradient: screen.x = ndc.x·0.5+0.5 == px/W, so |ddx(screen.x)| == 1/W. This is the
+	// coordinates with a top-left origin, so it indexes the G-buffer texel directly, whatever the projection. The
+	// framebuffer size isn't available here, so derive 1/size from the clip-space gradient: screen.x = ndc.x·0.5+0.5
+	// == px/W, so |ddx(screen.x)| == 1/W, and |ddy(screen.y)| == 1/H whichever way Y points. This is the
 	// same ddx-for-texel-size idiom ssao_blur.slang uses — dxc accepts it on DXIL where Sampler2D.GetDimensions does not.
 	float2 ndc = input.clip.xy / input.clip.w;
 	float2 screen = ndc * 0.5 + 0.5;

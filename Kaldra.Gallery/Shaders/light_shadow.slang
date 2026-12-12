@@ -43,8 +43,7 @@ VsOut vertexMain(uint vertexId : SV_VertexID)
 float sunVisibility(float3 worldPos)
 {
 	float4 lightClip = mul(pc.sunViewProj, float4(worldPos, 1.0));
-	// Screen uv of the reprojected point (Y-flipped under WGSL — the shadow map was drawn with the same uncorrected
-	// view-projection); depth stays lightClip.z/.w, since the clip-space correction only flips Y, not Z.
+	// The point's uv in the shadow map, which was drawn with this same view-projection; depth is lightClip.z/.w.
 	float2 uv = KALDRA_CLIP_TO_UV(lightClip);
 	float ndcZ = lightClip.z / lightClip.w;
 

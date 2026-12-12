@@ -62,12 +62,14 @@ float sampleCascade(int cascade, float2 uv)
 float sunVisibility(float3 worldPos, int cascade)
 {
 	float4 lightClip = mul(csm.cascadeViewProj[cascade], float4(worldPos, 1.0));
-	float3 ndc = lightClip.xyz / lightClip.w;
-	float2 uv = ndc.xy * 0.5 + 0.5;
-	if (any(uv < 0.0) || any(uv > 1.0) || ndc.z > 1.0)
+	// The point's uv in the cascade's shadow map, which was drawn with this same view-projection; depth is
+	// lightClip.z/.w.
+	float2 uv = KALDRA_CLIP_TO_UV(lightClip);
+	float ndcZ = lightClip.z / lightClip.w;
+	if (any(uv < 0.0) || any(uv > 1.0) || ndcZ > 1.0)
 		return 1.0;
 	float bias = 0.0015 * (cascade + 1);
-	return ndc.z - bias > sampleCascade(cascade, uv) ? 0.0 : 1.0; // hard (banded) shadow
+	return ndcZ - bias > sampleCascade(cascade, uv) ? 0.0 : 1.0; // hard (banded) shadow
 }
 
 [shader("fragment")]

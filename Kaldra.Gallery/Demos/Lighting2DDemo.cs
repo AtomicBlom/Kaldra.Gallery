@@ -60,7 +60,7 @@ internal sealed class Lighting2DDemo : IDemo
 		_sprites = sprites;
 	}
 
-	// The same centred orthographic view as the sprite demo (the backend handles the Y-flip).
+	// The same centred orthographic view as the sprite demo, +Y up.
 	public Concepts.Camera? GetCamera(float aspect, float time)
 	{
 		var eye = new Vector3(WorldWidth * 0.5f, WorldHeight * 0.5f, 10f);

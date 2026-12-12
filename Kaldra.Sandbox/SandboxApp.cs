@@ -236,7 +236,7 @@ internal sealed class SandboxApp : KaldraApplication
 		var aspect = fbH == 0 ? 1f : (float)fbW / fbH;
 		var camTime = (float)_elapsed;
 
-		// Orbit the camera around the cube. Neutral projection — the backend applies the Vulkan Y-flip. A demo may
+		// Orbit the camera around the cube. Neutral projection: clip space is +Y up on every backend. A demo may
 		// override with an orthographic 2D view; pulled each frame so a 2D camera can scroll.
 		DemoCamera.Orbit(_orbit, camTime, aspect);
 		var camera = _demos[_currentDemo].GetCamera(aspect, camTime) ?? _orbit;
