@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 
 using BinaryVibrance.Kaldra.Assets;
+using BinaryVibrance.Kaldra.Core.Diagnostics;
 using BinaryVibrance.Kaldra.Core.Geometry;
 using BinaryVibrance.Kaldra.Core.Graph;
 using BinaryVibrance.Kaldra.Core.Hosting;
@@ -73,6 +74,10 @@ internal sealed class GalleryApp(Func<string, byte[]> readAsset) : KaldraApplica
 		_graphs = new RenderGraph?[_demos.Count];
 		_loadTasks = new Task<RenderGraph>?[_demos.Count];
 		_orbit = new BinaryVibrance.Kaldra.Concepts.Camera(engine);
+		// --demo picks the demo shown first, as on the desktop sandbox; one it can't resolve starts on the first.
+		var start = Math.Max(0, DemoGallery.ResolveDemoIndex(_demos, DemoArgument(AppArgs)));
+		_currentDemo = start;
+		_pendingDemo = start;
 
 		// The first demo loads before the first frame, blocking until it is ready. Its awaits must not come back to this
 		// thread while it waits: where the thread has a synchronization context (Android's UI thread), they would queue
@@ -81,7 +86,7 @@ internal sealed class GalleryApp(Func<string, byte[]> readAsset) : KaldraApplica
 		SynchronizationContext.SetSynchronizationContext(null);
 		try
 		{
-			PumpUntilReady(engine, EnsureLoadedAsync(0)).GetAwaiter().GetResult();
+			PumpUntilReady(engine, EnsureLoadedAsync(start)).GetAwaiter().GetResult();
 		}
 		finally
 		{
@@ -98,7 +103,8 @@ internal sealed class GalleryApp(Func<string, byte[]> readAsset) : KaldraApplica
 		_overlay.Root.Content = _shell.Root;
 		// The shell's menu bar, panel and status bar keep clear of a camera cutout; the demo draws to the edges behind them.
 		SafeArea.SetEdges(_shell.Root, SafeAreaEdges.All);
-		engine.SetGraph(_graphs[0]!);
+		engine.SetGraph(_graphs[start]!);
+		KaldraLog.Info($"[gallery] Showing demo {start}: {_demos[start].Name}");
 
 		// Bottom to top: the active demo's in-world panel, the shell and the demos' own pages, then Escape to leave.
 		PushInputLayer(new DemoPointerLayer(e => _demos[_currentDemo].OnPointer(e)));
@@ -197,6 +203,7 @@ internal sealed class GalleryApp(Func<string, byte[]> readAsset) : KaldraApplica
 			return;
 		_currentDemo = index;
 		Engine.SetGraph(graph);
+		KaldraLog.Info($"[gallery] Showing demo {index}: {_demos[index].Name}");
 	}
 
 	private void SelectDemo(int index)
@@ -204,6 +211,13 @@ internal sealed class GalleryApp(Func<string, byte[]> readAsset) : KaldraApplica
 		if (index < 0 || index >= _demos.Count || index == _currentDemo || index == _pendingDemo)
 			return;
 		_ = SwitchDemoAsync(index);
+	}
+
+	// The value after --demo among the app's own arguments, or null when there is none.
+	private static string? DemoArgument(string[] args)
+	{
+		var at = Array.IndexOf(args, "--demo");
+		return at >= 0 && at + 1 < args.Length ? args[at + 1] : null;
 	}
 
 	// Run `task` to completion while draining the engine's queued uploads on this thread, which nothing else does before

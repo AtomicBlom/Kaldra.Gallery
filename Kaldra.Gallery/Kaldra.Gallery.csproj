@@ -26,6 +26,9 @@
     <!-- The SPIR-V is also embedded in the assembly, for a host with no folder beside the app to hold the loose
          copies (an Android APK), whose engine finds shaders through EmbeddedShaders. -->
     <KaldraEmbedSpirv>true</KaldraEmbedSpirv>
+    <!-- And as Metal source, embedded the same way, for an iOS app, whose bundle has no shader folder either. -->
+    <KaldraEmitMetal>true</KaldraEmitMetal>
+    <KaldraEmbedMetal>true</KaldraEmbedMetal>
   </PropertyGroup>
 
   <!-- The gallery is internal shared infrastructure, not a public API: the slimmed sandbox exe and the test
@@ -33,6 +36,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Kaldra.Sandbox" />
     <InternalsVisibleTo Include="Kaldra.Sandbox.Android" />
+    <InternalsVisibleTo Include="Kaldra.Sandbox.iOS" />
     <InternalsVisibleTo Include="Kaldra.Gallery.Tests" />
   </ItemGroup>
 
