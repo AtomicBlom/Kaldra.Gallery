@@ -10,7 +10,7 @@
 
 RWStructuredBuffer<float4> fireflies;
 
-struct PushConstants { float4 p; }; // x = elapsed time (seconds)
+struct PushConstants { float4 p; }; // x = elapsed time (seconds), y = the buffer's element count
 KALDRA_PUSH_CONSTANT PushConstants pc;
 
 [shader("compute")]
@@ -18,9 +18,7 @@ KALDRA_PUSH_CONSTANT PushConstants pc;
 void computeMain(uint3 id : SV_DispatchThreadID)
 {
 	uint i = id.x;
-	uint count = 0;
-	uint stride = 0;
-	fireflies.GetDimensions(count, stride);
+	uint count = (uint)pc.p.y; // the buffer's element count: Metal can't ask a buffer its length
 	if (i >= count)
 		return;
 

@@ -86,13 +86,24 @@ jobs:
           dotnet build Kaldra.Sandbox.iOS -c Release -r iossimulator-arm64
           -p:SlangCompiler="$SLANGC" -p:UseDirectX12=false
 
+      # An unsigned .ipa for a real iPad or iPhone: whoever installs it signs it, with their own Apple account (Sideloadly,
+      # AltStore). Kept with the pictures.
+      - name: Build the .ipa for a device
+        working-directory: Kaldra.Gallery
+        run: |
+          dotnet publish Kaldra.Sandbox.iOS -c Release -r ios-arm64 \
+            -p:SlangCompiler="$SLANGC" -p:UseDirectX12=false -p:EnableCodeSigning=false
+          mkdir -p ../artifacts
+          find Kaldra.Sandbox.iOS/bin -name '*.ipa' -exec cp {} ../artifacts/KaldraGallery-unsigned.ipa \;
+          ls -l ../artifacts/KaldraGallery-unsigned.ipa
+
       # The device compiles each shader's Metal source when the app first uses it, so a source Apple's compiler rejects
       # only shows when its demo runs. This compiles all of them now, and says which fail and why.
       - name: Check the Metal sources
         run: |
           mkdir -p artifacts
           failed=0
-          for f in $(find Kaldra.Gallery/Kaldra.Gallery/obj Kaldra/BinaryVibrance.Kaldra.UI.Vysara/obj -name '*.metal' | sort -u); do
+          for f in $(find Kaldra.Gallery/Kaldra.Gallery/obj Kaldra/BinaryVibrance.Kaldra.UI.Vysara/obj Kaldra/BinaryVibrance.Kaldra.Backend.Metal/obj -name '*.metal' | sort -u); do
             if ! xcrun -sdk iphonesimulator metal -c "$f" -o /dev/null 2> "$RUNNER_TEMP/metal.err"; then
               failed=$((failed + 1))
               echo "::error file=$f::Apple's Metal compiler rejects $(basename "$f")"
@@ -139,6 +150,12 @@ jobs:
               echo "::error::Demo $i (${shown#* }) did not run"
               cat "$log"
               failed="$failed $i"
+              # The app defines every demo's techniques before it shows any, so one that never showed a demo fails the
+              # same way at every index.
+              if [ -z "$shown" ]; then
+                echo "::error::The gallery showed no demo at all; the demos after $i are not tried"
+                break
+              fi
             fi
           done
           echo "DEMOS_FAILED=$failed" >> "$GITHUB_ENV"

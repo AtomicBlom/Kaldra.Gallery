@@ -22,7 +22,7 @@ struct PushConstants
 {
 	float4 p0; // x = time (s), y = lifetime (s), z = origin.x, w = origin.y
 	float4 p1; // x = spawn half-width, y = rise speed, z = drift speed, w = gravity
-	float4 p2; // x = swirl amplitude, y = swirl frequency, z = origin.z (depth), w = unused
+	float4 p2; // x = swirl amplitude, y = swirl frequency, z = origin.z (depth), w = the buffer's element count
 };
 
 KALDRA_PUSH_CONSTANT PushConstants pc;
@@ -32,9 +32,7 @@ KALDRA_PUSH_CONSTANT PushConstants pc;
 void computeMain(uint3 id : SV_DispatchThreadID)
 {
 	uint i = id.x;
-	uint count = 0;
-	uint stride = 0;
-	particles.GetDimensions(count, stride);
+	uint count = (uint)pc.p2.w; // the buffer's element count: Metal can't ask a buffer its length
 	if (i >= count)
 		return;
 

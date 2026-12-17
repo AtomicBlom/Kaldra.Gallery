@@ -341,7 +341,7 @@ internal sealed class NightGladeDemo : IDemo
 		// reads it as the per-instance stream and additively blends warm glowing billboards drifting through the air.
 		g.Compute("firefly.update")
 			.ReadWrites(fireflies)
-			.Dispatch(ctx => ctx.Dispatch("firefly.update", (1, 1, 1), [(float)ctx.Time], [], [fireflies]));
+			.Dispatch(ctx => ctx.Dispatch("firefly.update", (1, 1, 1), [(float)ctx.Time, FireflyCount], [], [fireflies]));
 
 		g.Pass("fireflies")
 			.Reads(_viewproj)

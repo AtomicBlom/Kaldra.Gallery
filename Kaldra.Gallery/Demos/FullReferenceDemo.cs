@@ -113,7 +113,7 @@ internal sealed class FullReferenceDemo : IDemo
 
 		g.Compute("particle.update")
 			.ReadWrites(particles)
-			.Dispatch(ctx => ctx.Dispatch("particle.update", ((uint)(particleCount / 64), 1, 1), [(float)ctx.Time], [], [particles]));
+			.Dispatch(ctx => ctx.Dispatch("particle.update", ((uint)(particleCount / 64), 1, 1), [(float)ctx.Time, particleCount], [], [particles]));
 
 		g.Pass("particle.draw")
 			.Reads(_viewproj)
