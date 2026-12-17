@@ -44,6 +44,7 @@
   <ItemGroup>
     <ProjectReference Include="$(KaldraSource)BinaryVibrance.Kaldra.Backend.Vulkan\BinaryVibrance.Kaldra.Backend.Vulkan.csproj" />
     <ProjectReference Include="$(KaldraSource)BinaryVibrance.Kaldra.Backend.DirectX12\BinaryVibrance.Kaldra.Backend.DirectX12.csproj" />
+    <ProjectReference Include="$(KaldraSource)BinaryVibrance.Kaldra.Backend.Metal\BinaryVibrance.Kaldra.Backend.Metal.csproj" />
   </ItemGroup>
 
 </Project>

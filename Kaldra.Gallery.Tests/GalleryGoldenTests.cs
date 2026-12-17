@@ -23,29 +23,47 @@ public class GalleryGoldenTests
 	[Test]
 	public void Golden_demos_match_committed_baselines()
 	{
-		// Touch each backend's settings subclass so its module initializer self-registers (guarded by IsSupported()).
-		_ = new VulkanEngineSettings();
-		_ = new DirectX12EngineSettings();
 		var vulkan = Backends.Available.FirstOrDefault(e => e.Name == "Vulkan")
 			?? throw new TUnit.Core.Exceptions.SkipTestException("No Vulkan backend is available on this box — the golden baselines are Vulkan captures.");
 
-		var update = !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("KALDRA_GOLDEN_UPDATE"));
-		if (update)
-			Directory.CreateDirectory(SourceGoldensDir);
-
-		var failures = new List<string>();
-		foreach (var (name, factory) in TrackedDemos.All)
+		if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("KALDRA_GOLDEN_UPDATE")))
 		{
-			if (update)
+			Directory.CreateDirectory(SourceGoldensDir);
+			foreach (var (name, factory) in TrackedDemos.All)
 			{
 				// Regenerate the committed baseline in the source tree (RequestCapture is the PNG encoder).
 				var srcPath = Path.Combine(SourceGoldensDir, name + ".png");
 				if (!GalleryCapture.TryRender(vulkan, factory, srcPath))
 					throw new InvalidOperationException($"{name}: did not render on Vulkan (techniques unsupported?).");
 				Console.WriteLine($"[golden] regenerated {srcPath}");
-				continue;
 			}
+			throw new TUnit.Core.Exceptions.SkipTestException($"KALDRA_GOLDEN_UPDATE set — regenerated {TrackedDemos.All.Length} baselines in {SourceGoldensDir} instead of comparing.");
+		}
 
+		var failures = CompareWithBaselines(vulkan);
+		failures.ShouldBeEmpty("Gallery golden-image regressions detected:\n  " + string.Join("\n  ", failures));
+	}
+
+	/// <summary>
+	/// Metal against the same baselines, so it holds to Vulkan's pictures by the same tolerance as DirectX 12 does in
+	/// <see cref="GalleryParityTests"/>. A Mac has no Vulkan to compare with directly; the baselines are its captures.
+	/// </summary>
+	[Test]
+	public void Metal_renders_match_the_Vulkan_baselines()
+	{
+		var metal = Backends.Available.FirstOrDefault(e => e.Name == "Metal")
+			?? throw new TUnit.Core.Exceptions.SkipTestException("No Metal backend is available on this box: it runs on an Apple system.");
+
+		var failures = CompareWithBaselines(metal);
+		failures.ShouldBeEmpty("Metal renders that differ from the Vulkan baselines:\n  " + string.Join("\n  ", failures));
+	}
+
+	// Render each tracked demo on the backend and diff it against its committed baseline; one line per demo that differs.
+	private static List<string> CompareWithBaselines(IRenderBackend backend)
+	{
+		var failures = new List<string>();
+		foreach (var (name, factory) in TrackedDemos.All)
+		{
 			var baselinePath = Path.Combine(OutputGoldensDir, name + ".png");
 			if (!File.Exists(baselinePath))
 			{
@@ -53,12 +71,12 @@ public class GalleryGoldenTests
 				continue;
 			}
 
-			var capturePath = Path.Combine(Path.GetTempPath(), $"kaldra-golden-{name}-{Guid.NewGuid():N}.png");
+			var capturePath = Path.Combine(Path.GetTempPath(), $"kaldra-golden-{backend.Name}-{name}-{Guid.NewGuid():N}.png");
 			try
 			{
-				if (!GalleryCapture.TryRender(vulkan, factory, capturePath))
+				if (!GalleryCapture.TryRender(backend, factory, capturePath))
 				{
-					failures.Add($"{name}: did not render on Vulkan (techniques unsupported?)");
+					failures.Add($"{name}: did not render on {backend.Name} (techniques unsupported?)");
 					continue;
 				}
 
@@ -74,17 +92,28 @@ public class GalleryGoldenTests
 				if (diff.FailedFraction > MaxFailedFraction)
 					failures.Add($"{name}: {diff}");
 			}
+			catch (Exception e) when (e is not TUnit.Core.Exceptions.SkipTestException)
+			{
+				failures.Add($"{name}: threw {e.GetType().Name}: {e.Message}");
+			}
 			finally
 			{
+				KeepForInspection(backend, name, capturePath);
 				if (File.Exists(capturePath))
 					File.Delete(capturePath);
 			}
 		}
+		return failures;
+	}
 
-		if (update)
-			throw new TUnit.Core.Exceptions.SkipTestException($"KALDRA_GOLDEN_UPDATE set — regenerated {TrackedDemos.All.Length} baselines in {SourceGoldensDir} instead of comparing.");
-
-		failures.ShouldBeEmpty("Gallery golden-image regressions detected:\n  " + string.Join("\n  ", failures));
+	// With KALDRA_GOLDEN_KEEP set to a directory, each capture is copied there as <backend>-<demo>.png, for a CI run to keep.
+	private static void KeepForInspection(IRenderBackend backend, string name, string capturePath)
+	{
+		var keep = Environment.GetEnvironmentVariable("KALDRA_GOLDEN_KEEP");
+		if (string.IsNullOrEmpty(keep) || !File.Exists(capturePath))
+			return;
+		Directory.CreateDirectory(keep);
+		File.Copy(capturePath, Path.Combine(keep, $"{backend.Name}-{name}.png"), overwrite: true);
 	}
 
 	// Committed baselines, copied beside the test assembly as Content — compared against here.
