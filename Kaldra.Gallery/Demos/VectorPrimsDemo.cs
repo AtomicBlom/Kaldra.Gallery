@@ -40,6 +40,9 @@ internal sealed class VectorPrimsDemo : IDemo
 	private KaldraOverlayVertex[] _vertices = [];
 	private ushort[] _indices = [];
 	private KaldraDrawCommand[] _commands = [];
+	// The commands as drawn, their clips scaled to the target they were last drawn on.
+	private KaldraDrawCommand[] _drawn = [];
+	private (int Width, int Height) _drawnFor;
 	private TextureRef[] _textures = [];
 	private DrawListIdentity _identity;
 
@@ -57,7 +60,7 @@ internal sealed class VectorPrimsDemo : IDemo
 		{
 			g.BackbufferClear = Background;
 			var screen = g.Backbuffer;
-			g.Pass("vector").Writes(screen).Draw(this, static (ctx, demo) => demo.Record(ctx));
+			g.Pass("vector").Writes(screen).Draw(ctx => Record(ctx, screen));
 			DemoGraph.Hud(g, screen, scene);
 			g.Present(screen);
 		});
@@ -206,7 +209,7 @@ internal sealed class VectorPrimsDemo : IDemo
 		_uploadedFor = _engine;
 	}
 
-	private void Record(IRenderContext ctx)
+	private void Record(IRenderContext ctx, ResourceHandle screen)
 	{
 		// Canvas pixels → clip, then the paper-white lift on an HDR target, exactly as UIPainter pushes them.
 		Span<float> push =
@@ -214,6 +217,26 @@ internal sealed class VectorPrimsDemo : IDemo
 			2f / Canvas.X, 2f / Canvas.Y, -1f, -1f,
 			ctx.HdrOutput ? _engine.HdrPaperWhiteNits / 80f : 1f, BitConverter.UInt32BitsToSingle(ctx.HdrOutput ? 1u : 0u),
 		];
-		ctx.DrawList("ui", _identity, _textures, _vertices, _indices, _commands, push);
+		ctx.DrawList("ui", _identity, _textures, _vertices, _indices, ClipsFor(ctx.SizeOf(screen)), push);
+	}
+
+	// A command's clip is in target pixels while the list is laid out on the canvas, so the clips stretch with the list.
+	// They are scaled again only when the target's size changes.
+	private ReadOnlySpan<KaldraDrawCommand> ClipsFor((int Width, int Height) target)
+	{
+		if (_drawnFor == target && _drawn.Length == _commands.Length)
+			return _drawn;
+
+		if (_drawn.Length != _commands.Length)
+			_drawn = new KaldraDrawCommand[_commands.Length];
+		var scaleX = target.Width / Canvas.X;
+		var scaleY = target.Height / Canvas.Y;
+		for (var i = 0; i < _commands.Length; i++)
+		{
+			var clip = _commands[i].ClipRect;
+			_drawn[i] = _commands[i] with { ClipRect = new BinaryVibrance.Kaldra.Core.Primitives.Rect(clip.X * scaleX, clip.Y * scaleY, clip.Width * scaleX, clip.Height * scaleY) };
+		}
+		_drawnFor = target;
+		return _drawn;
 	}
 }

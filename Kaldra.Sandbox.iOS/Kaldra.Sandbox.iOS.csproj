@@ -38,6 +38,9 @@
     <!-- A device build trims, and SharpGLTF, which the gallery reads its models with, makes JSON values of types the
          trimmer can't see. Its warnings stay warnings rather than failing the build. -->
     <WarningsNotAsErrors>$(WarningsNotAsErrors);IL2026</WarningsNotAsErrors>
+    <!-- The gallery's PNGs must reach the app as they are. Left on, the build rewrites each into Apple's CgBI form
+         (blue, green, red, premultiplied), which ImageLoader decodes without swapping back: red bricks turn blue. -->
+    <OptimizePNGs>false</OptimizePNGs>
   </PropertyGroup>
 
   <ItemGroup>
