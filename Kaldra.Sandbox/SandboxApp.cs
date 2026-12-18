@@ -169,7 +169,9 @@ internal sealed class SandboxApp : KaldraApplication
 		_shell = new DemoShell([.. _demos.Select(d => d.Name)], SelectDemo);
 		_shell.AddHostToggle("Pause camera", () => _pauseCamera, v => _pauseCamera = v);
 		_shell.AddHostToggle("Debug camera (fly) + frustum freeze [F]", () => _debugCam, v => _debugCam = v);
-		_shell.AddHostToggle("GPU timing", () => engine.GpuTimingEnabled, v => engine.GpuTimingEnabled = v);
+		// Offered only where the device can time its passes: elsewhere the engine keeps timing off however it is set.
+		if (engine.Capabilities.GpuTiming)
+			_shell.AddHostToggle("GPU timing", () => engine.GpuTimingEnabled, v => engine.GpuTimingEnabled = v);
 		_shell.AddHostToggle("ImGui demo window", () => _showDemoWindow, v => _showDemoWindow = v);
 		_shell.AddHostToggle("Resource viewer", () => _showInspect, v => _showInspect = v);
 		_shell.AddHostAction("Export graph (DOT/JSON)", () => DumpGraph(_currentDemo, _dumpGraphPrefix ?? "kaldra-graph"));
