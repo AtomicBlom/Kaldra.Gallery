@@ -5,8 +5,7 @@ name: iOS
 # picture of each. A demo that fails to start, or logs a Kaldra failure, fails the run after every demo has had its turn.
 #
 # The gallery builds on the engine and Vysara from checkouts beside it (build/Sources.props), laid out here as siblings.
-# The engine's Metal backend is on its metal-backend branch until AtomicBlom/Kaldra#175 merges, so the engine comes from
-# there (the engine's checkout below is the one place that says so); a run by hand can name another.
+# Both come from their default branches; a run by hand can name another branch, tag or commit for either.
 on:
   push:
     branches: [master]
@@ -14,7 +13,7 @@ on:
   workflow_dispatch:
     inputs:
       kaldra_ref:
-        description: The engine's branch, tag or commit (metal-backend when empty)
+        description: The engine's branch, tag or commit (its default branch when empty)
         default: ''
       vysara_ref:
         description: Vysara's branch, tag or commit (its default branch when empty)
@@ -50,9 +49,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: AtomicBlom/Kaldra
-          # Until AtomicBlom/Kaldra#175 merges. Then this is `${{ inputs.kaldra_ref }}`, the engine's default branch when
-          # empty, and kaldra_ref's description says so, as vysara_ref's does.
-          ref: ${{ inputs.kaldra_ref || 'metal-backend' }}
+          ref: ${{ inputs.kaldra_ref }}
           path: Kaldra
 
       - name: Check out Vysara
