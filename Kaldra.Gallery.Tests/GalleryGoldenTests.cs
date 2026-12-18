@@ -80,9 +80,6 @@ public class GalleryGoldenTests
 	private static readonly Dictionary<string, string> MetalExcluded = new()
 	{
 		["FullReference"] = "https://github.com/AtomicBlom/Kaldra.Gallery/issues/9",
-		["UIInteractive"] = "https://github.com/AtomicBlom/Kaldra.Gallery/issues/8",
-		["UIGroupOpacity"] = "https://github.com/AtomicBlom/Kaldra.Gallery/issues/8",
-		["UILiveTexture"] = "https://github.com/AtomicBlom/Kaldra.Gallery/issues/8",
 	};
 
 	// Render each tracked demo on the backend and diff it against its committed baseline: each demo that differs, with how.
