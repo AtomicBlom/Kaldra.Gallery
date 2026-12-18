@@ -98,7 +98,9 @@ internal sealed class GalleryApp(Func<string, byte[]> readAsset) : KaldraApplica
 
 		_shell = new DemoShell([.. _demos.Select(d => d.Name)], SelectDemo);
 		_shell.AddHostToggle("Pause camera", () => _pauseCamera, v => _pauseCamera = v);
-		_shell.AddHostToggle("GPU timing", () => engine.GpuTimingEnabled, v => engine.GpuTimingEnabled = v);
+		// Offered only where the device can time its passes: elsewhere the engine keeps timing off however it is set.
+		if (engine.Capabilities.GpuTiming)
+			_shell.AddHostToggle("GPU timing", () => engine.GpuTimingEnabled, v => engine.GpuTimingEnabled = v);
 		_shell.SetHudVisible(true);
 		DemoGraph.Overlay = null; // no ImGui here
 
