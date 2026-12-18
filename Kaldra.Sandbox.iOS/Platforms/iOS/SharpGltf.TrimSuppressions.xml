@@ -1,0 +1,24 @@
+<linker>
+  <!-- SharpGLTF, which the gallery reads its models with, raises two kinds of trim warning, both suppressed inside
+       SharpGLTF.Core alone, so a trim warning from any other assembly still fails the build:
+       - IL2026: on the members that hold a file's extras and unknown extensions (ExtraProperties.Extras, UnknownNode), it
+         keeps every member of System.Text.Json's JsonArray, JsonValue and JsonObject (DynamicDependency), generic ones
+         marked RequiresUnreferencedCode among them. Those SharpGLTF members only parse, return and clone JSON nodes,
+         which needs no reflection.
+       - IL2075: a validation error's message looks up the failing object's LogicalIndex by reflection. If the trimmer
+         has removed the property, the message leaves the index out. -->
+  <assembly fullname="SharpGLTF.Core">
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2026</argument>
+      <property name="Scope">module</property>
+      <property name="Justification">SharpGLTF keeps JsonArray, JsonValue and JsonObject whole for extras and unknown extensions, and only parses, returns and clones JSON nodes, which needs no reflection.</property>
+    </attribute>
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2075</argument>
+      <property name="Scope">module</property>
+      <property name="Justification">Only a validation error's message reads LogicalIndex by reflection, and it leaves the index out when the property is gone.</property>
+    </attribute>
+  </assembly>
+</linker>
