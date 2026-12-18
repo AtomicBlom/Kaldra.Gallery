@@ -60,7 +60,7 @@ internal sealed class VectorPrimsDemo : IDemo
 		{
 			g.BackbufferClear = Background;
 			var screen = g.Backbuffer;
-			g.Pass("vector").Writes(screen).Draw(ctx => Record(ctx, screen));
+			g.Pass("vector").Writes(screen).Draw((Demo: this, Screen: screen), static (ctx, s) => s.Demo.Record(ctx, s.Screen));
 			DemoGraph.Hud(g, screen, scene);
 			g.Present(screen);
 		});
@@ -198,6 +198,7 @@ internal sealed class VectorPrimsDemo : IDemo
 		_vertices = MemoryMarshal.Cast<BinaryVibrance.Vysara.Drawing.OverlayVertex, KaldraOverlayVertex>(list.Vertices.Span).ToArray();
 		_indices = list.Indices.ToArray();
 		_commands = MemoryMarshal.Cast<BinaryVibrance.Vysara.Drawing.DrawCommand, KaldraDrawCommand>(list.Commands.Span).ToArray();
+		_drawnFor = default; // new commands: their clips are scaled again on the next draw, whatever the target's size
 		var slots = list.TextureSlots;
 		_textures = new TextureRef[slots.Count];
 		for (var i = 0; i < slots.Count; i++)
