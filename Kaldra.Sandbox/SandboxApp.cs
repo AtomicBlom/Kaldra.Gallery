@@ -129,7 +129,7 @@ internal sealed class SandboxApp : KaldraApplication
 		_demos = DemoGallery.Build(engine);
 
 		// Start on the first (simplest) demo; --demo overrides. An unresolved query prints why and exits.
-		_currentDemo = ResolveDemoIndex(_demos, _opts.Demo);
+		_currentDemo = DemoGallery.ResolveDemoIndex(_demos, _opts.Demo);
 		if (_currentDemo < 0)
 		{
 			Exit();
@@ -169,7 +169,9 @@ internal sealed class SandboxApp : KaldraApplication
 		_shell = new DemoShell([.. _demos.Select(d => d.Name)], SelectDemo);
 		_shell.AddHostToggle("Pause camera", () => _pauseCamera, v => _pauseCamera = v);
 		_shell.AddHostToggle("Debug camera (fly) + frustum freeze [F]", () => _debugCam, v => _debugCam = v);
-		_shell.AddHostToggle("GPU timing", () => engine.GpuTimingEnabled, v => engine.GpuTimingEnabled = v);
+		// Offered only where the device can time its passes: elsewhere the engine keeps timing off however it is set.
+		if (engine.Capabilities.GpuTiming)
+			_shell.AddHostToggle("GPU timing", () => engine.GpuTimingEnabled, v => engine.GpuTimingEnabled = v);
 		_shell.AddHostToggle("ImGui demo window", () => _showDemoWindow, v => _showDemoWindow = v);
 		_shell.AddHostToggle("Resource viewer", () => _showInspect, v => _showInspect = v);
 		_shell.AddHostAction("Export graph (DOT/JSON)", () => DumpGraph(_currentDemo, _dumpGraphPrefix ?? "kaldra-graph"));
@@ -447,44 +449,6 @@ internal sealed class SandboxApp : KaldraApplication
 			await Task.Yield();
 		}
 		await task; // rethrow any faulting demo's exception rather than swallowing it
-	}
-
-	// Resolve the start demo from --demo into a gallery index, or -1 (having printed why) when the query can't be
-	// resolved, so the caller exits cleanly. Resolution order: a 0-based index wins (unambiguous); then an exact
-	// case-insensitive name (so "Bloom" picks "Bloom" even if another name contains it); then a unique
-	// case-insensitive substring. Ambiguous → reported and listed; no match → error (the full list is shown).
-	private static int ResolveDemoIndex(IReadOnlyList<IDemo> demos, string? query)
-	{
-		if (query is null)
-			return 0;
-
-		// An explicit numeric index wins, bounds-checked.
-		if (int.TryParse(query, out var index))
-		{
-			if (index >= 0 && index < demos.Count)
-				return index;
-			Console.Error.WriteLine($"[kaldra] --demo index {index} is out of range (0..{demos.Count - 1}).");
-			return -1;
-		}
-
-		// Exact name beats substring, so an exactly-typed name is never ambiguous against a longer one.
-		for (var i = 0; i < demos.Count; i++)
-			if (string.Equals(demos[i].Name, query, StringComparison.OrdinalIgnoreCase))
-				return i;
-
-		// Otherwise a unique case-insensitive substring match.
-		var matches = new List<int>();
-		for (var i = 0; i < demos.Count; i++)
-			if (demos[i].Name.Contains(query, StringComparison.OrdinalIgnoreCase))
-				matches.Add(i);
-
-		if (matches.Count == 1)
-			return matches[0];
-		if (matches.Count == 0)
-			Console.Error.WriteLine($"[kaldra] --demo '{query}' matched no demo. Available: {string.Join(", ", demos.Select(d => d.Name))}.");
-		else
-			Console.Error.WriteLine($"[kaldra] --demo '{query}' is ambiguous — matched: {string.Join(", ", matches.Select(i => demos[i].Name))}. Be more specific.");
-		return -1;
 	}
 
 	// Project a world-space point to framebuffer pixels (top-left origin) through a neutral view-projection. Returns

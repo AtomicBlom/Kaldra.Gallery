@@ -1,0 +1,198 @@
+name: iOS
+
+# The gallery on an iPad, on Metal: builds Kaldra.Sandbox.iOS on a GitHub-hosted Mac, where Apple's toolchain is, checks
+# every shader's Metal source with Apple's own compiler, then starts the app in an iPad simulator once per demo and keeps a
+# picture of each. A demo that fails to start, or logs a Kaldra failure, fails the run after every demo has had its turn.
+#
+# The gallery builds on the engine and Vysara from checkouts beside it (build/Sources.props), laid out here as siblings.
+# Both come from their default branches; a run by hand can name another branch, tag or commit for either.
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      kaldra_ref:
+        description: The engine's branch, tag or commit (its default branch when empty)
+        default: ''
+      vysara_ref:
+        description: Vysara's branch, tag or commit (its default branch when empty)
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # The ios workload is made for one version of Xcode, so these move together, as in the engine's own iOS workflow.
+  DOTNET_VERSION: '11.0.100'
+  WORKLOAD_VERSION: '11.0.100.1'
+  XCODE: /Applications/Xcode_27.2.app
+  # Slang.Sdk packages slangc for Windows alone: this is the Slang release its version holds, from Slang itself.
+  SLANG_VERSION: '2025.13.2'
+  SLANG_SHA256: feffd9b440494d0c248ed313faddb3507531c010e466532810fb8a459620c418
+  APP_ID: com.atomicblom.kaldra.gallery
+
+jobs:
+  gallery:
+    runs-on: xcode-27
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: Kaldra.Gallery
+
+      - name: Check out the engine
+        uses: actions/checkout@v4
+        with:
+          repository: AtomicBlom/Kaldra
+          ref: ${{ inputs.kaldra_ref }}
+          path: Kaldra
+
+      - name: Check out Vysara
+        uses: actions/checkout@v4
+        with:
+          repository: AtomicBlom/Vysara
+          ref: ${{ inputs.vysara_ref }}
+          path: Vysara
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      - name: Choose Xcode
+        run: sudo xcode-select -s "$XCODE" && xcodebuild -version
+
+      - name: Install the ios workload
+        run: dotnet workload install ios --version "$WORKLOAD_VERSION"
+
+      - name: Fetch slangc
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/slang.tar.gz" \
+            "https://github.com/shader-slang/slang/releases/download/v$SLANG_VERSION/slang-$SLANG_VERSION-macos-aarch64.tar.gz"
+          echo "$SLANG_SHA256  $RUNNER_TEMP/slang.tar.gz" | shasum -a 256 -c
+          mkdir "$RUNNER_TEMP/slang"
+          tar -xzf "$RUNNER_TEMP/slang.tar.gz" -C "$RUNNER_TEMP/slang"
+          "$RUNNER_TEMP/slang/bin/slangc" -version
+          echo "SLANGC=$RUNNER_TEMP/slang/bin/slangc" >> "$GITHUB_ENV"
+
+      # DXIL is signed with a Windows-only DXC, and nothing here reads it, so DirectX 12 is off for the whole build.
+      - name: Build for the simulator
+        working-directory: Kaldra.Gallery
+        run: >
+          dotnet build Kaldra.Sandbox.iOS -c Release -r iossimulator-arm64
+          -p:SlangCompiler="$SLANGC" -p:UseDirectX12=false
+
+      # An unsigned .ipa for a real iPad or iPhone: whoever installs it signs it, with their own Apple account (Sideloadly,
+      # AltStore). Kept with the pictures.
+      - name: Build the .ipa for a device
+        working-directory: Kaldra.Gallery
+        run: |
+          dotnet publish Kaldra.Sandbox.iOS -c Release -r ios-arm64 \
+            -p:SlangCompiler="$SLANGC" -p:UseDirectX12=false -p:EnableCodeSigning=false
+          mkdir -p ../artifacts
+          find Kaldra.Sandbox.iOS/bin -name '*.ipa' -exec cp {} ../artifacts/KaldraGallery-unsigned.ipa \;
+          ls -l ../artifacts/KaldraGallery-unsigned.ipa
+
+      # The device compiles each shader's Metal source when the app first uses it, so a source Apple's compiler rejects
+      # only shows when its demo runs. This compiles all of them now, and says which fail and why.
+      - name: Check the Metal sources
+        run: |
+          mkdir -p artifacts
+          failed=0
+          checked=0
+          for f in $(find Kaldra.Gallery/Kaldra.Gallery/obj Kaldra/BinaryVibrance.Kaldra.UI.Vysara/obj Kaldra/BinaryVibrance.Kaldra.Backend.Metal/obj -name '*.metal' | sort -u); do
+            checked=$((checked + 1))
+            if ! xcrun -sdk iphonesimulator metal -c "$f" -o /dev/null 2> "$RUNNER_TEMP/metal.err"; then
+              failed=$((failed + 1))
+              echo "::error file=$f::Apple's Metal compiler rejects $(basename "$f")"
+              { echo "== $f"; cat "$RUNNER_TEMP/metal.err"; } | tee -a artifacts/metal-errors.txt
+            fi
+          done
+          # A check that found nothing to compile would pass, so the gallery's own sources must be among those checked.
+          ours=$(find Kaldra.Gallery/Kaldra.Gallery/obj -name '*.metal' | wc -l | tr -d ' ')
+          echo "$checked Metal source(s) checked, $ours of them the gallery's; $failed rejected"
+          echo "METAL_FAILED=$failed" >> "$GITHUB_ENV"
+          echo "METAL_OURS=$ours" >> "$GITHUB_ENV"
+
+      - name: Run each demo in an iPad simulator
+        run: |
+          mkdir -p artifacts/demos
+          app=$(find Kaldra.Gallery/Kaldra.Sandbox.iOS/bin/Release/net11.0-ios/iossimulator-arm64 -name '*.app' -maxdepth 1)
+          test -n "$app"
+          ipad=$(xcrun simctl create kaldra-ipad 'iPad (A16)')
+          xcrun simctl boot "$ipad"
+          xcrun simctl bootstatus "$ipad" -b
+          xcrun simctl install "$ipad" "$app"
+          failed=""
+          # The demos are numbered from 0, and the first launch says how many there are. Each launch must show the demo
+          # it asked for: an app the --demo option never reached starts on the first, which must fail, not pass as a
+          # roster of one.
+          count=1
+          i=0
+          while [ "$i" -lt "$count" ]; do
+            log="artifacts/demos/$(printf %02d "$i").log"
+            xcrun simctl launch --console --terminate-running-process "$ipad" "$APP_ID" --demo "$i" > "$log" 2>&1 &
+            launched=$!
+            for _ in $(seq 60); do
+              grep -qE 'Kaldra ran its first frame|Kaldra failed' "$log" && break
+              kill -0 "$launched" 2>/dev/null || break
+              sleep 1
+            done
+            if [ "$i" = 0 ]; then
+              count=$(sed -nE 's/.*\[gallery\] ([0-9]+) demos.*/\1/p' "$log" | head -1)
+              if [ -z "$count" ]; then
+                xcrun simctl terminate "$ipad" "$APP_ID" || true
+                wait "$launched" || true
+                echo "::error::The gallery did not say how many demos it has; none is tried"
+                cat "$log"
+                failed=" 0"
+                break
+              fi
+              echo "The gallery has $count demos."
+            fi
+            shown=$(sed -nE 's/.*\[gallery\] Showing demo ([0-9]+): (.*)$/\1 \2/p' "$log" | head -1)
+            name=$(echo "${shown#* }" | tr -c 'A-Za-z0-9\n' '-')
+            # Long enough for a demo's first frames to settle (temporal effects, streamed-in assets).
+            sleep 4
+            xcrun simctl io "$ipad" screenshot "artifacts/demos/$(printf %02d "$i")-${name:-unknown}.png" || true
+            xcrun simctl terminate "$ipad" "$APP_ID" || true
+            wait "$launched" || true
+            if ! grep -q 'Kaldra ran its first frame' "$log" || grep -q 'Kaldra failed' "$log"; then
+              echo "::error::Demo $i (${shown#* }) did not run"
+              cat "$log"
+              failed="$failed $i"
+              # The app defines every demo's techniques before it shows any, so one that never showed a demo fails the
+              # same way at every index.
+              if [ -z "$shown" ]; then
+                echo "::error::The gallery showed no demo at all; the demos after $i are not tried"
+                break
+              fi
+            elif [ "${shown%% *}" != "$i" ]; then
+              echo "::error::Asked for demo $i, the gallery showed demo ${shown%% *} (${shown#* })"
+              failed="$failed $i"
+            fi
+            i=$((i + 1))
+          done
+          echo "DEMOS_FAILED=$failed" >> "$GITHUB_ENV"
+
+      - name: Keep the pictures and the logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gallery-ios
+          path: artifacts/
+          if-no-files-found: warn
+
+      - name: Fail on any rejected shader or demo that did not run
+        run: |
+          echo "Metal sources rejected: $METAL_FAILED; demos that did not run:${DEMOS_FAILED:- none}"
+          if [ "$METAL_OURS" = 0 ]; then
+            echo "::error::None of the gallery's Metal sources was found, so none was checked"
+            exit 1
+          fi
+          test "$METAL_FAILED" = 0
+          test -z "$DEMOS_FAILED"

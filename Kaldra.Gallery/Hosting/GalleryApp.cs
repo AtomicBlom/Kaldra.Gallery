@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 
 using BinaryVibrance.Kaldra.Assets;
+using BinaryVibrance.Kaldra.Core.Diagnostics;
 using BinaryVibrance.Kaldra.Core.Geometry;
 using BinaryVibrance.Kaldra.Core.Graph;
 using BinaryVibrance.Kaldra.Core.Hosting;
@@ -40,6 +41,8 @@ internal sealed class GalleryApp(Func<string, byte[]> readAsset) : KaldraApplica
 	private Task<RenderGraph>?[] _loadTasks = [];
 	private int _currentDemo;
 	private int _pendingDemo;
+	// A loaded demo waiting to be shown at the next frame's start, or -1.
+	private int _readyDemo = -1;
 
 	private bool _pauseCamera;
 	private double _elapsed;
@@ -70,9 +73,14 @@ internal sealed class GalleryApp(Func<string, byte[]> readAsset) : KaldraApplica
 		_scene = new DemoScene(engine.CreateMesh(cubeVerts, cubeIndices), engine.CreateMesh(planeVerts, planeIndices),
 			engine.CreateMesh(quadVerts, quadIndices), brick, uiPainter, name => Task.Run(() => readAsset(name)));
 		_demos = DemoGallery.Build(engine);
+		KaldraLog.Info($"[gallery] {_demos.Count} demos");
 		_graphs = new RenderGraph?[_demos.Count];
 		_loadTasks = new Task<RenderGraph>?[_demos.Count];
 		_orbit = new BinaryVibrance.Kaldra.Concepts.Camera(engine);
+		// --demo picks the demo shown first, as on the desktop sandbox; one it can't resolve starts on the first.
+		var start = Math.Max(0, DemoGallery.ResolveDemoIndex(_demos, DemoArgument(AppArgs)));
+		_currentDemo = start;
+		_pendingDemo = start;
 
 		// The first demo loads before the first frame, blocking until it is ready. Its awaits must not come back to this
 		// thread while it waits: where the thread has a synchronization context (Android's UI thread), they would queue
@@ -81,7 +89,7 @@ internal sealed class GalleryApp(Func<string, byte[]> readAsset) : KaldraApplica
 		SynchronizationContext.SetSynchronizationContext(null);
 		try
 		{
-			PumpUntilReady(engine, EnsureLoadedAsync(0)).GetAwaiter().GetResult();
+			PumpUntilReady(engine, EnsureLoadedAsync(start)).GetAwaiter().GetResult();
 		}
 		finally
 		{
@@ -90,7 +98,9 @@ internal sealed class GalleryApp(Func<string, byte[]> readAsset) : KaldraApplica
 
 		_shell = new DemoShell([.. _demos.Select(d => d.Name)], SelectDemo);
 		_shell.AddHostToggle("Pause camera", () => _pauseCamera, v => _pauseCamera = v);
-		_shell.AddHostToggle("GPU timing", () => engine.GpuTimingEnabled, v => engine.GpuTimingEnabled = v);
+		// Offered only where the device can time its passes: elsewhere the engine keeps timing off however it is set.
+		if (engine.Capabilities.GpuTiming)
+			_shell.AddHostToggle("GPU timing", () => engine.GpuTimingEnabled, v => engine.GpuTimingEnabled = v);
 		_shell.SetHudVisible(true);
 		DemoGraph.Overlay = null; // no ImGui here
 
@@ -98,7 +108,8 @@ internal sealed class GalleryApp(Func<string, byte[]> readAsset) : KaldraApplica
 		_overlay.Root.Content = _shell.Root;
 		// The shell's menu bar, panel and status bar keep clear of a camera cutout; the demo draws to the edges behind them.
 		SafeArea.SetEdges(_shell.Root, SafeAreaEdges.All);
-		engine.SetGraph(_graphs[0]!);
+		engine.SetGraph(_graphs[start]!);
+		KaldraLog.Info($"[gallery] Showing demo {start}: {_demos[start].Name}");
 
 		// Bottom to top: the active demo's in-world panel, the shell and the demos' own pages, then Escape to leave.
 		PushInputLayer(new DemoPointerLayer(e => _demos[_currentDemo].OnPointer(e)));
@@ -130,6 +141,15 @@ internal sealed class GalleryApp(Func<string, byte[]> readAsset) : KaldraApplica
 	{
 		if (!_ready)
 			return;
+
+		// The demo and its graph change together, before the shell takes the demo's panel.
+		if (_readyDemo >= 0)
+		{
+			_currentDemo = _readyDemo;
+			_readyDemo = -1;
+			Engine.SetGraph(_graphs[_currentDemo]!);
+			KaldraLog.Info($"[gallery] Showing demo {_currentDemo}: {_demos[_currentDemo].Name}");
+		}
 
 		var engine = Engine;
 		var fbW = (int)SurfaceSize.X;
@@ -171,8 +191,6 @@ internal sealed class GalleryApp(Func<string, byte[]> readAsset) : KaldraApplica
 		_uiHost.Render();
 		_scene.UI.Prepare();
 
-		// After the UI's tick, where a switch from the shell's menu lands, so the demo drawn this frame is updated.
-		demo = _demos[_currentDemo];
 		demo.Update(camera);
 		demo.PreFrame(time.DeltaSeconds, camTime, camera, new System.Numerics.Vector2(fbW, fbH));
 	}
@@ -192,11 +210,12 @@ internal sealed class GalleryApp(Func<string, byte[]> readAsset) : KaldraApplica
 	private async Task SwitchDemoAsync(int index)
 	{
 		_pendingDemo = index;
-		var graph = await EnsureLoadedAsync(index);
+		await EnsureLoadedAsync(index);
 		if (_pendingDemo != index)
 			return;
-		_currentDemo = index;
-		Engine.SetGraph(graph);
+		// Shown from the next frame's start, never here: a menu tap lands in the UI's tick, after the shell took this
+		// frame's demo panel, and the new graph would draw a panel that samples the old graph's images.
+		_readyDemo = index;
 	}
 
 	private void SelectDemo(int index)
@@ -204,6 +223,13 @@ internal sealed class GalleryApp(Func<string, byte[]> readAsset) : KaldraApplica
 		if (index < 0 || index >= _demos.Count || index == _currentDemo || index == _pendingDemo)
 			return;
 		_ = SwitchDemoAsync(index);
+	}
+
+	// The value after --demo among the app's own arguments, or null when there is none.
+	private static string? DemoArgument(string[] args)
+	{
+		var at = Array.IndexOf(args, "--demo");
+		return at >= 0 && at + 1 < args.Length ? args[at + 1] : null;
 	}
 
 	// Run `task` to completion while draining the engine's queued uploads on this thread, which nothing else does before

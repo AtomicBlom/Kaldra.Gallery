@@ -1,0 +1,62 @@
+<Project>
+
+  <!--
+    The demo gallery on an iPhone or iPad: an app running Kaldra.Gallery's GalleryApp (the gallery without the desktop
+    sandbox's ImGui dev tools) on Kaldra's iOS host, Metal only. Built on a Mac with Xcode and the ios workload:
+        dotnet build Kaldra.Sandbox.iOS -c Release -r iossimulator-arm64     → an .app for the simulator
+        dotnet publish Kaldra.Sandbox.iOS -c Release -r ios-arm64            → an .ipa for a device (signing aside)
+    The gallery's shaders and Kaldra's UI shader are embedded in their assemblies as Metal source (KaldraEmbedMetal),
+    and its models and textures are bundle resources, since an app bundle has no folder beside the app that the gallery
+    looks in. Kept out of Kaldra.Gallery.slnx so the desktop build never needs the ios workload. The desktop sandbox's
+    demo option, given after the bundle id to simctl launch, picks the demo it starts on.
+  -->
+
+  <PropertyGroup>
+    <UseVulkan>false</UseVulkan>
+    <UseDirectX12>false</UseDirectX12>
+    <UseWebGPU>false</UseWebGPU>
+    <UseVysara>true</UseVysara>
+    <UseImGui>false</UseImGui>
+  </PropertyGroup>
+
+  <!-- Where the engine comes from (build/Sources.props), before Kaldra's SDK, which is the engine's -->
+  <Import Project="..\build\Sources.props" />
+  <Import Project="$(KaldraSource)build\BinaryVibrance.Kaldra.Sdk\Sdk\Sdk.props" />
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net11.0-ios</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>Kaldra.Sandbox.iOS</RootNamespace>
+    <SupportedOSPlatformVersion>15.0</SupportedOSPlatformVersion>
+    <ApplicationId>com.atomicblom.kaldra.gallery</ApplicationId>
+    <ApplicationTitle>Kaldra Gallery</ApplicationTitle>
+    <ApplicationVersion>1</ApplicationVersion>
+    <ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
+    <AppBundleManifest>Platforms\iOS\Info.plist</AppBundleManifest>
+    <!-- The gallery's PNGs must reach the app as they are. Left on, the build rewrites each into Apple's CgBI form
+         (blue, green, red, premultiplied), which ImageLoader decodes without swapping back: red bricks turn blue. -->
+    <OptimizePNGs>false</OptimizePNGs>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Kaldra.Gallery\Kaldra.Gallery.csproj" />
+  </ItemGroup>
+
+  <!-- The gallery's models and textures, under GalleryAssets in the bundle at their paths in Kaldra.Gallery/Assets. -->
+  <ItemGroup>
+    <BundleResource Include="..\Kaldra.Gallery\Assets\**" LogicalName="GalleryAssets/%(RecursiveDir)%(Filename)%(Extension)" Link="GalleryAssets\%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <!-- A device build trims. SharpGLTF's trim warnings are suppressed inside SharpGLTF alone (the file says which and why),
+       so a trim warning from any other assembly still fails the build. -->
+  <Target Name="_GallerySuppressSharpGltfTrimWarnings" BeforeTargets="PrepareForILLink">
+    <ItemGroup>
+      <_ILLinkSuppressions Include="$(MSBuildProjectDirectory)\Platforms\iOS\SharpGltf.TrimSuppressions.xml" />
+    </ItemGroup>
+  </Target>
+
+  <Import Project="$(KaldraSource)build\BinaryVibrance.Kaldra.Sdk\Sdk\Sdk.targets" />
+
+</Project>

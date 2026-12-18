@@ -79,4 +79,43 @@ internal static class DemoGallery
 		}
 		return live;
 	}
+
+	/// <summary>
+	/// The index of the demo a <c>--demo</c> value names, or -1 (having said why on standard error) when it names none:
+	/// a 0-based index wins; then an exact case-insensitive name, so "Bloom" picks "Bloom" even if another name contains
+	/// it; then a unique case-insensitive substring. An ambiguous or unmatched value lists the demos. Null is the first.
+	/// </summary>
+	internal static int ResolveDemoIndex(IReadOnlyList<IDemo> demos, string? query)
+	{
+		if (query is null)
+			return 0;
+
+		// An explicit numeric index wins, bounds-checked.
+		if (int.TryParse(query, out var index))
+		{
+			if (index >= 0 && index < demos.Count)
+				return index;
+			Console.Error.WriteLine($"[kaldra] --demo index {index} is out of range (0..{demos.Count - 1}).");
+			return -1;
+		}
+
+		// Exact name beats substring, so an exactly-typed name is never ambiguous against a longer one.
+		for (var i = 0; i < demos.Count; i++)
+			if (string.Equals(demos[i].Name, query, StringComparison.OrdinalIgnoreCase))
+				return i;
+
+		// Otherwise a unique case-insensitive substring match.
+		var matches = new List<int>();
+		for (var i = 0; i < demos.Count; i++)
+			if (demos[i].Name.Contains(query, StringComparison.OrdinalIgnoreCase))
+				matches.Add(i);
+
+		if (matches.Count == 1)
+			return matches[0];
+		if (matches.Count == 0)
+			Console.Error.WriteLine($"[kaldra] --demo '{query}' matched no demo. Available: {string.Join(", ", demos.Select(d => d.Name))}.");
+		else
+			Console.Error.WriteLine($"[kaldra] --demo '{query}' is ambiguous — matched: {string.Join(", ", matches.Select(i => demos[i].Name))}. Be more specific.");
+		return -1;
+	}
 }

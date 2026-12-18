@@ -218,12 +218,12 @@ internal sealed class PixelArtDemo : IDemo
 
 	// The ember emitter, as the generalized particle compute's push block (3 float4s; see particle_glow_update.slang).
 	// Rising warm motes across the lower scene — the demo owns the emitter shape, the shader stays generic.
-	//   p0: time, lifetime, origin.x, origin.y | p1: spawn half-width, rise, drift, gravity | p2: swirl amp, swirl freq, origin.z, _
+	//   p0: time, lifetime, origin.x, origin.y | p1: spawn half-width, rise, drift, gravity | p2: swirl amp, swirl freq, origin.z, element count
 	private static float[] GlowEmitter(float time) =>
 	[
 		time, 3.4f, 160f, 34f,
 		150f, 26f, 6f, -3f,
-		8f, 1.5f, 3.5f, 0f,
+		8f, 1.5f, 3.5f, GlowParticleCount,
 	];
 
 	private static Vector2 Orbit(float angle, float radius) => new(MathF.Cos(angle) * radius, MathF.Sin(angle) * radius);
