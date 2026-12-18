@@ -8,7 +8,7 @@ name: iOS
 # The engine's Metal backend is on its metal-backend branch until that is merged; a run by hand can name another.
 on:
   push:
-    branches: [master, ios]
+    branches: [master]
   pull_request:
   workflow_dispatch:
     inputs:
@@ -103,15 +103,20 @@ jobs:
         run: |
           mkdir -p artifacts
           failed=0
+          checked=0
           for f in $(find Kaldra.Gallery/Kaldra.Gallery/obj Kaldra/BinaryVibrance.Kaldra.UI.Vysara/obj Kaldra/BinaryVibrance.Kaldra.Backend.Metal/obj -name '*.metal' | sort -u); do
+            checked=$((checked + 1))
             if ! xcrun -sdk iphonesimulator metal -c "$f" -o /dev/null 2> "$RUNNER_TEMP/metal.err"; then
               failed=$((failed + 1))
               echo "::error file=$f::Apple's Metal compiler rejects $(basename "$f")"
               { echo "== $f"; cat "$RUNNER_TEMP/metal.err"; } | tee -a artifacts/metal-errors.txt
             fi
           done
-          echo "$failed Metal source(s) rejected"
+          # A check that found nothing to compile would pass, so the gallery's own sources must be among those checked.
+          ours=$(find Kaldra.Gallery/Kaldra.Gallery/obj -name '*.metal' | wc -l | tr -d ' ')
+          echo "$checked Metal source(s) checked, $ours of them the gallery's; $failed rejected"
           echo "METAL_FAILED=$failed" >> "$GITHUB_ENV"
+          echo "METAL_OURS=$ours" >> "$GITHUB_ENV"
 
       - name: Run each demo in an iPad simulator
         run: |
@@ -123,8 +128,12 @@ jobs:
           xcrun simctl bootstatus "$ipad" -b
           xcrun simctl install "$ipad" "$app"
           failed=""
-          # The demos are numbered from 0; one past the last starts the first again, which is where the roster ends.
-          for i in $(seq 0 99); do
+          # The demos are numbered from 0, and the first launch says how many there are. Each launch must show the demo
+          # it asked for: an app the --demo option never reached starts on the first, which must fail, not pass as a
+          # roster of one.
+          count=1
+          i=0
+          while [ "$i" -lt "$count" ]; do
             log="artifacts/demos/$(printf %02d "$i").log"
             xcrun simctl launch --console --terminate-running-process "$ipad" "$APP_ID" --demo "$i" > "$log" 2>&1 &
             launched=$!
@@ -133,13 +142,19 @@ jobs:
               kill -0 "$launched" 2>/dev/null || break
               sleep 1
             done
-            shown=$(sed -nE 's/.*\[gallery\] Showing demo ([0-9]+): (.*)$/\1 \2/p' "$log" | head -1)
-            if [ "$i" -gt 0 ] && [ "${shown%% *}" = "0" ]; then
-              xcrun simctl terminate "$ipad" "$APP_ID" || true
-              rm "$log"
-              echo "The gallery has $i demos."
-              break
+            if [ "$i" = 0 ]; then
+              count=$(sed -nE 's/.*\[gallery\] ([0-9]+) demos.*/\1/p' "$log" | head -1)
+              if [ -z "$count" ]; then
+                xcrun simctl terminate "$ipad" "$APP_ID" || true
+                wait "$launched" || true
+                echo "::error::The gallery did not say how many demos it has; none is tried"
+                cat "$log"
+                failed=" 0"
+                break
+              fi
+              echo "The gallery has $count demos."
             fi
+            shown=$(sed -nE 's/.*\[gallery\] Showing demo ([0-9]+): (.*)$/\1 \2/p' "$log" | head -1)
             name=$(echo "${shown#* }" | tr -c 'A-Za-z0-9\n' '-')
             # Long enough for a demo's first frames to settle (temporal effects, streamed-in assets).
             sleep 4
@@ -156,7 +171,11 @@ jobs:
                 echo "::error::The gallery showed no demo at all; the demos after $i are not tried"
                 break
               fi
+            elif [ "${shown%% *}" != "$i" ]; then
+              echo "::error::Asked for demo $i, the gallery showed demo ${shown%% *} (${shown#* })"
+              failed="$failed $i"
             fi
+            i=$((i + 1))
           done
           echo "DEMOS_FAILED=$failed" >> "$GITHUB_ENV"
 
@@ -171,5 +190,9 @@ jobs:
       - name: Fail on any rejected shader or demo that did not run
         run: |
           echo "Metal sources rejected: $METAL_FAILED; demos that did not run:${DEMOS_FAILED:- none}"
+          if [ "$METAL_OURS" = 0 ]; then
+            echo "::error::None of the gallery's Metal sources was found, so none was checked"
+            exit 1
+          fi
           test "$METAL_FAILED" = 0
           test -z "$DEMOS_FAILED"

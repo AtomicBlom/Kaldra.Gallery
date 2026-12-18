@@ -73,6 +73,7 @@ internal sealed class GalleryApp(Func<string, byte[]> readAsset) : KaldraApplica
 		_scene = new DemoScene(engine.CreateMesh(cubeVerts, cubeIndices), engine.CreateMesh(planeVerts, planeIndices),
 			engine.CreateMesh(quadVerts, quadIndices), brick, uiPainter, name => Task.Run(() => readAsset(name)));
 		_demos = DemoGallery.Build(engine);
+		KaldraLog.Info($"[gallery] {_demos.Count} demos");
 		_graphs = new RenderGraph?[_demos.Count];
 		_loadTasks = new Task<RenderGraph>?[_demos.Count];
 		_orbit = new BinaryVibrance.Kaldra.Concepts.Camera(engine);
