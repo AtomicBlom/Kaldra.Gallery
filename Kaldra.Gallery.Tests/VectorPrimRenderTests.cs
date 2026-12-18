@@ -65,6 +65,73 @@ public class VectorPrimRenderTests
 		AssertGpuMatchesRasterizer("vectorprims", VectorPrimsDemo.BuildList(), width, height, VectorPrimsDemo.Background);
 	}
 
+	/// <summary>
+	/// The demo itself, through its own pass, on a target larger than its canvas. The list is laid out on
+	/// <see cref="VectorPrimsDemo.Canvas"/> and stretched over the target, while a command's clip is in target pixels, so
+	/// the demo scales its clips to the target. At 1920×1080 the canvas is stretched 1.5 times, and the GPU's frame must
+	/// match the rasterizer's of the same list with its positions and clips 1.5 times over. A clip left in canvas pixels
+	/// cuts the frame to a 1280×720 box: that fails here, where every test at the canvas's own size still passes.
+	/// </summary>
+	[Test]
+	public void The_demo_stretches_its_clips_with_its_list_over_a_larger_target()
+	{
+		const float Scale = 1.5f;
+		var width = (int)(VectorPrimsDemo.Canvas.X * Scale);
+		var height = (int)(VectorPrimsDemo.Canvas.Y * Scale);
+		AssertGpuMatchesRasterizer("vectorprims-stretched", Stretched(VectorPrimsDemo.BuildList(), Scale), width, height,
+			VectorPrimsDemo.Background, (backend, path) => RenderDemo(backend, width, height, path));
+	}
+
+	// The list with its positions and clips scaled by `scale`: what the demo's pass draws when its canvas is stretched over
+	// a target `scale` times the canvas's size. A prim ramps its edges across one target pixel either way, since its
+	// antialiasing divides each interpolated edge distance by that distance's screen-space gradient.
+	private static DrawListData Stretched(DrawListData list, float scale)
+	{
+		var vertices = list.Vertices.ToArray();
+		for (var i = 0; i < vertices.Length; i++)
+			vertices[i] = vertices[i] with { Position = vertices[i].Position * scale };
+		var commands = list.Commands.ToArray();
+		for (var i = 0; i < commands.Length; i++)
+		{
+			var clip = commands[i].ClipRect;
+			commands[i] = commands[i] with { ClipRect = new Rect(clip.X * scale, clip.Y * scale, clip.Width * scale, clip.Height * scale) };
+		}
+		return new DrawListData
+		{
+			Vertices = vertices,
+			Indices = list.Indices,
+			Commands = commands,
+			TextureSlots = list.TextureSlots,
+			CoordinateSize = list.CoordinateSize * scale,
+			IsHdrTarget = list.IsHdrTarget,
+		};
+	}
+
+	// Draw the Vector Prims demo through its own graph onto an offscreen target of the given size, with no UI of the
+	// shell's over it, and capture it.
+	private static void RenderDemo(IRenderBackend backend, int width, int height, string outPath)
+	{
+		using var engine = backend.Create(Surface.Offscreen(width, height), width, height, new EngineSettings());
+		DemoGraph.Overlay = null;
+		var demo = new VectorPrimsDemo();
+		demo.DefineTechniques(engine);
+		var uiHost = new UIHost();
+		var scene = GalleryCapture.BuildScene(engine, uiHost);
+		engine.SetGraph(demo.Build(scene));
+
+		var size = new Vector2(width, height);
+		var inputs = new FrameInputs { Time = 0, DeltaSeconds = 1.0 / 60.0 };
+		for (var frame = 1; frame <= 3; frame++)
+		{
+			uiHost.Tick(inputs.DeltaSeconds, 0f, size);
+			uiHost.Render();
+			scene.UI.Prepare();
+			if (frame == 2)
+				engine.RequestCapture(outPath);
+			engine.Render(inputs);
+		}
+	}
+
 	[Test]
 	public void The_GPU_draws_the_vector_UI_page_as_Vysara_s_rasterizer_does()
 	{
@@ -228,10 +295,11 @@ public class VectorPrimRenderTests
 		}
 	}
 
-	// Rasterize `list` on the CPU, draw it on each desktop backend, and hold every backend to the oracle at the parity bar,
-	// with the debug layer silent. Both renders start from the opaque `background`: the rasterizer resolves to straight
-	// alpha while the GPU target holds premultiplied colour, so only an opaque frame reads the same from both.
-	private static void AssertGpuMatchesRasterizer(string name, DrawListData list, int width, int height, Vector4 background)
+	// Rasterize `list` on the CPU, draw it on each desktop backend (through RenderList, or `render` when given one), and
+	// hold every backend to the oracle at the parity bar, with the debug layer silent. Both renders start from the opaque
+	// `background`: the rasterizer resolves to straight alpha while the GPU target holds premultiplied colour, so only an
+	// opaque frame reads the same from both.
+	private static void AssertGpuMatchesRasterizer(string name, DrawListData list, int width, int height, Vector4 background, Action<IRenderBackend, string>? render = null)
 	{
 		_ = new VulkanEngineSettings();
 		_ = new DirectX12EngineSettings();
@@ -259,7 +327,10 @@ public class VectorPrimRenderTests
 			};
 			try
 			{
-				RenderList(backend, list, width, height, background, path);
+				if (render is null)
+					RenderList(backend, list, width, height, background, path);
+				else
+					render(backend, path);
 				KaldraLog.Sink = previousSink;
 				foreach (var error in errors)
 					failures.Add($"{backend.Name}: the debug layer reported: {error}");
