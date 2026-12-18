@@ -3,12 +3,12 @@ using BinaryVibrance.Kaldra.Backend.DirectX12;
 using BinaryVibrance.Kaldra.Backend.Metal;
 using BinaryVibrance.Kaldra.Backend.Vulkan;
 
-namespace Kaldra.Gallery.Tests;
+namespace BinaryVibrance.Kaldra.Tests;
 
 /// <summary>
 /// Registers every backend the tests reference before any test runs, as an app's generated bootstrap does: each
 /// backend's module initializer adds it to <c>Backends.Available</c> only where its own probe finds it supported. So
-/// the GPU tests run on Vulkan and DirectX 12 on Windows, and on Metal on a Mac.
+/// the GPU tests run on Vulkan and DirectX 12 on Windows, on Vulkan on Linux, and on Metal on a Mac.
 /// </summary>
 internal static class TestBackends
 {
