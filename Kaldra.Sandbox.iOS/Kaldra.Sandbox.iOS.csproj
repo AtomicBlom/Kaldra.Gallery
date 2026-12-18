@@ -35,9 +35,6 @@
     <ApplicationVersion>1</ApplicationVersion>
     <ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
     <AppBundleManifest>Platforms\iOS\Info.plist</AppBundleManifest>
-    <!-- A device build trims, and SharpGLTF, which the gallery reads its models with, makes JSON values of types the
-         trimmer can't see. Its warnings stay warnings rather than failing the build. -->
-    <WarningsNotAsErrors>$(WarningsNotAsErrors);IL2026</WarningsNotAsErrors>
     <!-- The gallery's PNGs must reach the app as they are. Left on, the build rewrites each into Apple's CgBI form
          (blue, green, red, premultiplied), which ImageLoader decodes without swapping back: red bricks turn blue. -->
     <OptimizePNGs>false</OptimizePNGs>
@@ -51,6 +48,14 @@
   <ItemGroup>
     <BundleResource Include="..\Kaldra.Gallery\Assets\**" LogicalName="GalleryAssets/%(RecursiveDir)%(Filename)%(Extension)" Link="GalleryAssets\%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
+
+  <!-- A device build trims. SharpGLTF's trim warnings are suppressed inside SharpGLTF alone (the file says which and why),
+       so a trim warning from any other assembly still fails the build. -->
+  <Target Name="_GallerySuppressSharpGltfTrimWarnings" BeforeTargets="PrepareForILLink">
+    <ItemGroup>
+      <_ILLinkSuppressions Include="$(MSBuildProjectDirectory)\Platforms\iOS\SharpGltf.TrimSuppressions.xml" />
+    </ItemGroup>
+  </Target>
 
   <Import Project="$(KaldraSource)build\BinaryVibrance.Kaldra.Sdk\Sdk\Sdk.targets" />
 
