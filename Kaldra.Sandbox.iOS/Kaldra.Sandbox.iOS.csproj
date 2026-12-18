@@ -49,8 +49,8 @@
     <BundleResource Include="..\Kaldra.Gallery\Assets\**" LogicalName="GalleryAssets/%(RecursiveDir)%(Filename)%(Extension)" Link="GalleryAssets\%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
 
-  <!-- A device build trims. SharpGLTF's IL2026s are suppressed inside SharpGLTF alone (the file says why), so a trim
-       warning from any other assembly still fails the build. -->
+  <!-- A device build trims. SharpGLTF's trim warnings are suppressed inside SharpGLTF alone (the file says which and why),
+       so a trim warning from any other assembly still fails the build. -->
   <Target Name="_GallerySuppressSharpGltfTrimWarnings" BeforeTargets="PrepareForILLink">
     <ItemGroup>
       <_ILLinkSuppressions Include="$(MSBuildProjectDirectory)\Platforms\iOS\SharpGltf.TrimSuppressions.xml" />
