@@ -1,7 +1,7 @@
 # Metal against the goldens
 
-How the Metal backend is held to the gallery's golden images, why it is compared with the committed Vulkan baselines
-rather than with a Vulkan render, and what diverges today.
+How the Metal backend is held to the gallery's golden images, and why it is compared with the committed Vulkan
+baselines rather than with a Vulkan render.
 
 ## Why the baselines
 
@@ -15,40 +15,19 @@ Vulkan captures, and another GPU's rasterization and filtering differ from them 
 
 - A difference here can be the GPU's rather than Metal's. Before putting one down to Metal, check whether Vulkan on a
   GPU other than the baselines' misses the same baseline.
-- Regenerating the baselines (`tools/golden.ps1 -Update`) on another machine moves Metal's results too. Measure the
-  table below again when that happens.
+- Regenerating the baselines (`tools/golden.ps1 -Update`) on another machine moves Metal's results too.
 
 ## The bar
 
 The golden test's own: a pixel fails if **any** channel differs by more than 4/255, and the frame fails if more than
 **0.5%** of its pixels do (`ImageComparison.Compare`). It is not loosened for Metal. A demo Metal doesn't match is
-excluded **by name, with its numbers written down** (`MetalExcluded`), as [WebGPU's](webgpu-parity.md) are: a looser
-bar would hide these getting worse and stop the rest from catching anything.
+excluded **by name** (`MetalExcluded`), as [WebGPU's](webgpu-parity.md) are, rather than the bar widened, which would
+hide it getting worse and stop the rest from catching anything. Each exclusion names a GitHub issue, which records its
+numbers and what is known of why, and closes when the demo comes back.
 
-The excluded demos are still rendered and diffed. Each run prints their numbers beside the ones written down
+The excluded demos are still rendered and diffed. Each run prints their numbers beside their issue
 (`[golden] Metal, excluded: …`), so a run shows whether they have moved, and says when one matches its baseline and
 can come back.
-
-## What diverges today
-
-Metal measured on the GitHub-hosted Mac `metal.yml` runs on (the `xcode-27-arm64` image); Vulkan on an RTX 2080 Ti on
-Windows. Both from the same sources (engine 52ea2d4, Vysara 78d110b), against the baselines as of 8fb3700.
-
-| Demo | Metal | Vulkan, RTX 2080 Ti | |
-|---|---|---|---|
-| `Bloom`, `Particles`, `PixelArt`, `StylizedReference`, `VectorPrims`, `InWorldUI`, `VectorUI` | Pass | Pass | Enforced |
-| `FullReference` | maxDiff 9, mean 0.229, 0.74% | maxDiff 9, mean 0.237, 0.74% | Excluded |
-| `UIInteractive` | maxDiff 255, mean 16.232, 18.97% | maxDiff 255, mean 16.250, 18.97% | Excluded |
-| `UIGroupOpacity` | maxDiff 188, mean 8.018, 14.22% | maxDiff 188, mean 7.992, 14.22% | Excluded |
-| `UILiveTexture` | maxDiff 255, mean 76.655, 97.27% | maxDiff 255, mean 76.670, 97.27% | Excluded |
-
-Vulkan on a second GPU misses each of the four baselines by as much as Metal does, so none of them is Metal's.
-
-- **The three UI baselines are stale** on every backend. They come back once the baselines are regenerated, which is a
-  change of its own.
-- **FullReference** differs in thin lines along silhouettes and soft bands along large lighting edges: rasterization
-  and filtering, which its baseline holds from its own GPU. It stays out while the baselines come from a GPU that draws
-  those differently.
 
 ## Running it
 
