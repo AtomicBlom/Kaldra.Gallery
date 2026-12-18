@@ -1,20 +1,20 @@
 name: Metal
 
 # The gallery's tests on a GitHub-hosted Mac, where the Metal backend is the one that registers: every GPU test that
-# runs over Backends.Available runs on Metal, and each tracked demo is compared with its Vulkan golden. The captures are
-# kept, to look at.
+# runs over Backends.Available runs on Metal, and each tracked demo is compared with its Vulkan golden (see
+# docs/metal-parity.md). The captures are kept, to look at.
 #
-# The gallery builds on the engine and Vysara from checkouts beside it (build/Sources.props), laid out here as siblings.
-# The engine's offscreen Metal is on its metal-offscreen branch until that is merged; a run by hand can name another.
+# The gallery builds on the engine and Vysara from checkouts beside it (build/Sources.props), laid out here as siblings,
+# each from its default branch: the engine as it stands, as in the other workflows. A run by hand can name another.
 on:
   push:
-    branches: [master, ios, metal-tests]
+    branches: [master]
   pull_request:
   workflow_dispatch:
     inputs:
       kaldra_ref:
-        description: The engine's branch, tag or commit
-        default: metal-offscreen
+        description: The engine's branch, tag or commit (its default branch when empty)
+        default: ''
       vysara_ref:
         description: Vysara's branch, tag or commit (its default branch when empty)
         default: ''
@@ -45,7 +45,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: AtomicBlom/Kaldra
-          ref: ${{ inputs.kaldra_ref || 'metal-offscreen' }}
+          ref: ${{ inputs.kaldra_ref }}
           path: Kaldra
 
       - name: Check out VMASharp
