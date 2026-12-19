@@ -6,10 +6,13 @@ name: iOS
 #
 # The gallery builds on the engine and Vysara from checkouts beside it (build/Sources.props), laid out here as siblings.
 # Both come from their default branches; a run by hand can name another branch, tag or commit for either.
+#
+# A release check, not a per-change one: it runs when a release-candidate tag (rc/1.0.0, say) is pushed, before
+# anything is deployed, or when it is run by hand. Pull requests and pushes to master don't run it, because a Mac is slow
+# to get and most changes don't reach the iOS app.
 on:
   push:
-    branches: [master]
-  pull_request:
+    tags: ['rc/**']
   workflow_dispatch:
     inputs:
       kaldra_ref:
