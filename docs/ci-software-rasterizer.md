@@ -2,7 +2,9 @@
 
 Kaldra's strongest regression net — the golden-image and cross-backend parity captures (`tools/golden.ps1`,
 `GalleryGoldenTests`, `GalleryParityTests`) — needs a real GPU to produce its captures, so it runs only on a
-GPU-equipped machine; GitHub-hosted runners have none, and CI skips it (see `.github/workflows/ci.yml`).
+GPU-equipped machine; GitHub-hosted Windows and Linux runners have none, and CI skips it (see
+`.github/workflows/ci.yml`). A GitHub-hosted Mac has one, and renders the tracked demos on Metal against the goldens
+([Metal against the goldens](metal-parity.md)).
 `EngineSettings.PreferSoftwareAdapter` plus `windows-latest`'s bundled WARP (Microsoft's software D3D12
 rasterizer) close part of that gap: a GPU-less runner can still render every tracked demo and prove it produced
 real pixels, not a crash or a black frame.

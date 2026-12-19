@@ -1,0 +1,98 @@
+name: Metal
+
+# The gallery's tests on a GitHub-hosted Mac, where the Metal backend is the one that registers: every GPU test that
+# runs over Backends.Available runs on Metal, and each tracked demo is compared with its Vulkan golden (see
+# docs/metal-parity.md). The captures are kept, to look at.
+#
+# The gallery builds on the engine and Vysara from checkouts beside it (build/Sources.props), laid out here as siblings,
+# each from its default branch: the engine as it stands, as in the other workflows. A run by hand can name another.
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      kaldra_ref:
+        description: The engine's branch, tag or commit (its default branch when empty)
+        default: ''
+      vysara_ref:
+        description: Vysara's branch, tag or commit (its default branch when empty)
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: metal-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_VERSION: '11.0.100'
+  # Slang.Sdk packages slangc for Windows alone: this is the Slang release its version holds, from Slang itself.
+  SLANG_VERSION: '2025.13.2'
+  SLANG_SHA256: feffd9b440494d0c248ed313faddb3507531c010e466532810fb8a459620c418
+
+jobs:
+  tests:
+    runs-on: xcode-27
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: Kaldra.Gallery
+
+      - name: Check out the engine
+        uses: actions/checkout@v4
+        with:
+          repository: AtomicBlom/Kaldra
+          ref: ${{ inputs.kaldra_ref }}
+          path: Kaldra
+
+      - name: Check out VMASharp
+        working-directory: Kaldra
+        run: git submodule update --init --recursive external/VMASharp
+
+      - name: Check out Vysara
+        uses: actions/checkout@v4
+        with:
+          repository: AtomicBlom/Vysara
+          ref: ${{ inputs.vysara_ref }}
+          path: Vysara
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      - name: Fetch slangc
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/slang.tar.gz" \
+            "https://github.com/shader-slang/slang/releases/download/v$SLANG_VERSION/slang-$SLANG_VERSION-macos-aarch64.tar.gz"
+          echo "$SLANG_SHA256  $RUNNER_TEMP/slang.tar.gz" | shasum -a 256 -c
+          mkdir "$RUNNER_TEMP/slang"
+          tar -xzf "$RUNNER_TEMP/slang.tar.gz" -C "$RUNNER_TEMP/slang"
+          "$RUNNER_TEMP/slang/bin/slangc" -version
+          echo "SLANGC=$RUNNER_TEMP/slang/bin/slangc" >> "$GITHUB_ENV"
+
+      # DXIL is signed with a Windows-only DXC, and DirectX 12 never registers on a Mac, so no shader is compiled to it.
+      - name: Build
+        working-directory: Kaldra.Gallery
+        run: dotnet build Kaldra.Gallery.Tests -c Release -p:SlangCompiler="$SLANGC" -p:KaldraEmitDxil=false
+
+      - name: Test
+        working-directory: Kaldra.Gallery
+        env:
+          KALDRA_GOLDEN_KEEP: ${{ github.workspace }}/artifacts/captures
+        run: dotnet run --project Kaldra.Gallery.Tests -c Release --no-build
+
+      - name: Keep the captures and the test report
+        if: always()
+        run: |
+          mkdir -p artifacts
+          cp -R Kaldra.Gallery/Kaldra.Gallery.Tests/bin/Release/net11.0/TestResults artifacts/ || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gallery-metal
+          path: artifacts/
+          if-no-files-found: warn

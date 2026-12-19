@@ -7,12 +7,12 @@ It was split out of the engine's repository, and its projects keep their `Kaldra
 | Project | What it is |
 |---|---|
 | `Kaldra.Gallery` | The demos (lighting, shadows, particles, skinning, SSAO, Vysara UI and more) and their shaders and assets. |
-| `Kaldra.Gallery.Tests` | The demos rendered offscreen and diffed against `Goldens/`, Vulkan against DirectX 12, WebGPU against Vulkan, and on WARP; and checks against every shader the gallery ships. GPU-gated: a test without a GPU skips. |
+| `Kaldra.Gallery.Tests` | The demos rendered offscreen and diffed against `Goldens/`, Vulkan against DirectX 12, WebGPU against Vulkan, Metal against the goldens on a Mac, and on WARP; and checks against every shader the gallery ships. GPU-gated: a test without a GPU skips. |
 | `Kaldra.Sandbox`, `Kaldra.Sandbox.Android`, `Kaldra.Sandbox.iOS` | The demos in a window on the desktop, and full screen on Android and on an iPhone or iPad (Metal). |
 | `Kaldra.Web` | The demos in a browser, on WebGPU. |
 | `samples/HelloAudio` | A synthesizer played from the keyboard: the engine and [Sirrow](https://github.com/AtomicBlom/Sirrow) together. |
 | `Scripts/Verification` | The browser half of the WebGPU parity leg. |
-| `docs` | The effect cookbook, [WebGPU pixel parity](docs/webgpu-parity.md) and [CI with a software rasterizer](docs/ci-software-rasterizer.md). |
+| `docs` | The effect cookbook, [WebGPU pixel parity](docs/webgpu-parity.md), [Metal against the goldens](docs/metal-parity.md) and [CI with a software rasterizer](docs/ci-software-rasterizer.md). |
 
 ## Building
 
