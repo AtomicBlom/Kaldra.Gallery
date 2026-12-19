@@ -55,9 +55,10 @@ xcrun simctl launch <simulator> com.atomicblom.kaldra.gallery --demo "Vector Pri
 
 `--demo` picks the demo the app starts on, by index or by name, as on the desktop; one it can't resolve starts the first.
 
-The iOS workflow, run on a release-candidate tag (`rc/…`) or by hand, builds both on a GitHub-hosted Mac, compiles every shader's Metal source with Apple's compiler, and runs
-each demo in an iPad simulator, keeping a screenshot and a log of each. It keeps an unsigned `KaldraGallery-unsigned.ipa`
-with them: whoever installs it on a device signs it with their own Apple account (Sideloadly, AltStore).
+The iOS workflow, run on a release-candidate tag (`rc/…`) or by hand, builds both on a GitHub-hosted Mac, compiles
+every shader's Metal source with Apple's compiler, and runs each demo in an iPad simulator, keeping a screenshot and a
+log of each. It keeps an unsigned `KaldraGallery-unsigned.ipa` with them: whoever installs it on a device signs it with
+their own Apple account (Sideloadly, AltStore).
 
 ## Licence
 
